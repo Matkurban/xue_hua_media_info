@@ -4,7 +4,7 @@
 #
 Pod::Spec.new do |s|
   s.name             = 'xue_hua_media_info'
-  s.version          = '2.2.1'
+  s.version          = '2.3.0'
   s.summary          = 'macOS implementation of the xue_hua_media_info plugin.'
   s.description      = <<-DESC
 ImageIO + AVFoundation media metadata for the xue_hua_media_info Flutter plugin

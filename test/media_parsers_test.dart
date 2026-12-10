@@ -258,4 +258,117 @@ void main() {
     ftyp.setAll(8, 'isom'.codeUnits);
     expect(sniffMediaKind(ftyp), MediaKind.video);
   });
+
+  test('parseAvBytes handles 64-bit largesize box, size==0 box, and mvhd v1', () {
+    Uint8List box(String type, List<int> payload) {
+      final size = 8 + payload.length;
+      final out = Uint8List(size);
+      out[0] = (size >> 24) & 0xFF;
+      out[1] = (size >> 16) & 0xFF;
+      out[2] = (size >> 8) & 0xFF;
+      out[3] = size & 0xFF;
+      out.setAll(4, type.codeUnits);
+      out.setAll(8, payload);
+      return out;
+    }
+
+    Uint8List largeBox(String type, List<int> payload) {
+      final size = 16 + payload.length;
+      final out = Uint8List(size);
+      out[3] = 1; // largesize marker
+      out.setAll(4, type.codeUnits);
+      out[12] = (size >> 24) & 0xFF;
+      out[13] = (size >> 16) & 0xFF;
+      out[14] = (size >> 8) & 0xFF;
+      out[15] = size & 0xFF;
+      out.setAll(16, payload);
+      return out;
+    }
+
+    Uint8List openEndedBox(String type, List<int> payload) {
+      final out = Uint8List(8 + payload.length);
+      out.setAll(4, type.codeUnits);
+      out.setAll(8, payload);
+      return out;
+    }
+
+    // mvhd version 1: timescale = 1000, duration = 0x00000001_00000000 (4294967296 ms)
+    final mvhd = Uint8List(32);
+    mvhd[0] = 1; // version 1
+    mvhd[20] = 0x00;
+    mvhd[21] = 0x00;
+    mvhd[22] = 0x03;
+    mvhd[23] = 0xE8; // timescale = 1000
+    mvhd[24] = 0x00;
+    mvhd[25] = 0x00;
+    mvhd[26] = 0x00;
+    mvhd[27] = 0x01; // durHi = 1
+    mvhd[28] = 0x00;
+    mvhd[29] = 0x00;
+    mvhd[30] = 0x00;
+    mvhd[31] = 0x00; // durLo = 0
+
+    final hdlr = Uint8List(12);
+    hdlr.setAll(8, 'soun'.codeUnits);
+    final mdia = box('mdia', box('hdlr', hdlr));
+    final trak = openEndedBox('trak', mdia);
+    final moov = largeBox('moov', [...box('mvhd', mvhd), ...trak]);
+    final ftyp = box('ftyp', 'isom'.codeUnits);
+
+    final parsed = parseAvBytes(Uint8List.fromList([...ftyp, ...moov]));
+    expect(parsed, isA<AudioMetadata>());
+    final audio = parsed as AudioMetadata;
+    expect(audio.duration?.inMilliseconds, 0x100000000);
+  });
+
+  test('parseImageBytes reads PixelX/YDimension from Exif Sub-IFD without SOF', () {
+    // Little-endian TIFF:
+    // Header (8 bytes) -> IFD0 at offset 8: 1 entry (0x8769 ExifIFDPointer -> offset 26)
+    // IFD0: count=1 (2) + entry (12) + nextIfd=0 (4) = 18 bytes => ends at 26
+    // Exif Sub-IFD at offset 26: count=2 (2) + 0xA002 (width=4032) + 0xA003 (height=3024) + next=0 (4)
+    final tiff = ByteData(26 + 2 + 24 + 4);
+    tiff.setUint8(0, 0x49); // 'I'
+    tiff.setUint8(1, 0x49); // 'I'
+    tiff.setUint16(2, 42, Endian.little);
+    tiff.setUint32(4, 8, Endian.little);
+
+    // IFD0 at 8
+    tiff.setUint16(8, 1, Endian.little);
+    tiff.setUint16(10, 0x8769, Endian.little); // ExifIFDPointer
+    tiff.setUint16(12, 4, Endian.little); // LONG
+    tiff.setUint32(14, 1, Endian.little);
+    tiff.setUint32(18, 26, Endian.little); // offset to Exif Sub-IFD
+    tiff.setUint32(22, 0, Endian.little);
+
+    // Exif Sub-IFD at 26
+    tiff.setUint16(26, 2, Endian.little);
+    // Entry 0: PixelXDimension (0xA002) = 4032
+    tiff.setUint16(28, 0xA002, Endian.little);
+    tiff.setUint16(30, 4, Endian.little);
+    tiff.setUint32(32, 1, Endian.little);
+    tiff.setUint32(36, 4032, Endian.little);
+    // Entry 1: PixelYDimension (0xA003) = 3024
+    tiff.setUint16(40, 0xA003, Endian.little);
+    tiff.setUint16(42, 4, Endian.little);
+    tiff.setUint32(44, 1, Endian.little);
+    tiff.setUint32(48, 3024, Endian.little);
+    tiff.setUint32(52, 0, Endian.little);
+
+    final exifPayload = Uint8List.fromList([
+      ...'Exif'.codeUnits,
+      0,
+      0,
+      ...tiff.buffer.asUint8List(),
+    ]);
+    final app1Len = exifPayload.length + 2;
+    final jpeg = Uint8List.fromList([
+      0xFF, 0xD8, // SOI
+      0xFF, 0xE1, (app1Len >> 8) & 0xFF, app1Len & 0xFF,
+      ...exifPayload,
+      0xFF, 0xD9, // EOI (no SOF)
+    ]);
+
+    final meta = parseImageBytes(jpeg);
+    expect(meta.size, const PixelSize(width: 4032, height: 3024));
+  });
 }

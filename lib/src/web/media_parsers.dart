@@ -323,7 +323,6 @@ class _TiffIfd {
     }
     final ifd0 = _u32(bytes, 4, little);
     final parsed = _TiffIfd(bytes, little).._readIfd(ifd0);
-    parsed.size = parsed._pixelSize();
     final gpsOffset = parsed.entries[0x8825]?.asLong(bytes, little);
     if (gpsOffset != null) {
       final gpsIfd = _TiffIfd(bytes, little).._readIfd(gpsOffset);
@@ -334,6 +333,7 @@ class _TiffIfd {
       final exif = _TiffIfd(bytes, little).._readIfd(exifOffset);
       parsed.entries.addAll(exif.entries);
     }
+    parsed.size = parsed._pixelSize();
     return parsed;
   }
 
@@ -503,13 +503,20 @@ AvMetadata? _parseMp4(Uint8List data) {
     while (offset + 8 <= end) {
       var boxSize = _be32(data, offset);
       final type = String.fromCharCodes(data.sublist(offset + 4, offset + 8));
-      if (boxSize == 1 && offset + 16 <= end) {
-        boxSize = _be32(data, offset + 8) << 32 | _be32(data, offset + 12);
+      var header = 8;
+      if (boxSize == 1) {
+        if (offset + 16 > end) {
+          break;
+        }
+        header = 16;
+        boxSize =
+            _be32(data, offset + 8) * 0x100000000 + _be32(data, offset + 12);
+      } else if (boxSize == 0) {
+        boxSize = end - offset;
       }
-      if (boxSize < 8 || offset + boxSize > end) {
+      if (boxSize < header || offset + boxSize > end) {
         break;
       }
-      final header = boxSize == 1 ? 16 : 8;
       final payloadStart = offset + header;
       final payloadEnd = offset + boxSize;
       final typeCode = _be32(data, offset + 4);
@@ -534,7 +541,7 @@ AvMetadata? _parseMp4(Uint8List data) {
           timescale = _be32(data, payloadStart + 20);
           final durHi = _be32(data, payloadStart + 24);
           final durLo = _be32(data, payloadStart + 28);
-          final duration = (durHi << 32) | durLo;
+          final duration = durHi * 0x100000000 + durLo;
           if (timescale != null && timescale! > 0) {
             durationMs = (duration * 1000) ~/ timescale!;
           }

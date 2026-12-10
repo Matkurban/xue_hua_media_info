@@ -39,6 +39,7 @@ class XueHuaMediaInfoWindowsPlugin : public flutter::Plugin,
 
  private:
   std::wstring assets_dir_;
+  bool mf_started_ = false;
 };
 
 }  // namespace xue_hua_media_info_windows

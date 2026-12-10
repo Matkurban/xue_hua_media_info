@@ -1,5 +1,10 @@
 package com.xuehua.xue_hua_media_info_android
 
+import com.xuehua.xue_hua_media_info_android.parser.MediaKindSniffer
+import com.xuehua.xue_hua_media_info_android.parser.MotionPhotoParser
+import com.xuehua.xue_hua_media_info_android.parser.PngTextParser
+import com.xuehua.xue_hua_media_info_android.parser.WaveAudioParser
+import com.xuehua.xue_hua_media_info_android.source.ByteArrayMediaDataSource
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -11,7 +16,7 @@ internal class XueHuaMediaInfoAndroidPluginTest {
     fun sniffKind_jpegIsImage() {
         val jpeg = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
         val source = MediaSourceMessage(kind = SourceKindMessage.FILE, uri = "a.jpg")
-        assertEquals(MediaKindMessage.IMAGE, sniffKind(jpeg, source))
+        assertEquals(MediaKindMessage.IMAGE, MediaKindSniffer.sniff(jpeg, source))
     }
 
     @Test
@@ -20,21 +25,21 @@ internal class XueHuaMediaInfoAndroidPluginTest {
         "RIFF".toByteArray(Charsets.US_ASCII).copyInto(wav, 0)
         "WAVE".toByteArray(Charsets.US_ASCII).copyInto(wav, 8)
         val source = MediaSourceMessage(kind = SourceKindMessage.BYTES, uri = null)
-        assertEquals(MediaKindMessage.AUDIO, sniffKind(wav, source))
+        assertEquals(MediaKindMessage.AUDIO, MediaKindSniffer.sniff(wav, source))
     }
 
     @Test
     fun sniffKind_id3IsAudio() {
         val id3 = byteArrayOf(0x49, 0x44, 0x33, 0x03, 0x00, 0x00)
         val source = MediaSourceMessage(kind = SourceKindMessage.BYTES, uri = null)
-        assertEquals(MediaKindMessage.AUDIO, sniffKind(id3, source))
+        assertEquals(MediaKindMessage.AUDIO, MediaKindSniffer.sniff(id3, source))
     }
 
     @Test
     fun sniffKind_mpegFrameSyncIsAudio() {
         val mp3 = byteArrayOf(0xFF.toByte(), 0xFB.toByte(), 0x90.toByte(), 0x00)
         val source = MediaSourceMessage(kind = SourceKindMessage.BYTES, uri = null)
-        assertEquals(MediaKindMessage.AUDIO, sniffKind(mp3, source))
+        assertEquals(MediaKindMessage.AUDIO, MediaKindSniffer.sniff(mp3, source))
     }
 
     @Test
@@ -50,7 +55,7 @@ internal class XueHuaMediaInfoAndroidPluginTest {
             0x49, 0x45, 0x4E, 0x44,
             0x00, 0x00, 0x00, 0x00,
         )
-        val chunks = parsePngText(png)
+        val chunks = PngTextParser.parse(png)
         assertTrue(chunks.isNotEmpty())
         assertEquals("A", chunks.first().key)
     }
@@ -67,7 +72,7 @@ internal class XueHuaMediaInfoAndroidPluginTest {
         """.trimIndent()
         val jpegPrefix = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0xE1.toByte())
         val data = jpegPrefix + xmp.toByteArray(Charsets.UTF_8) + trailer
-        val offset = motionPhotoOffset(data)
+        val offset = MotionPhotoParser.offset(data)
         assertNotNull(offset)
         assertEquals(data.size - trailer.size, offset)
     }
@@ -81,14 +86,14 @@ internal class XueHuaMediaInfoAndroidPluginTest {
             </x:xmpmeta>
         """.trimIndent()
         val data = byteArrayOf(0xFF.toByte(), 0xD8.toByte()) + xmp.toByteArray(Charsets.UTF_8) + trailer
-        val offset = motionPhotoOffset(data)
+        val offset = MotionPhotoParser.offset(data)
         assertNotNull(offset)
         assertEquals(data.size - trailer.size, offset)
     }
 
     @Test
     fun motionPhotoOffset_returnsNullWithoutXmp() {
-        assertNull(motionPhotoOffset(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())))
+        assertNull(MotionPhotoParser.offset(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())))
     }
 
     @Test
@@ -113,7 +118,7 @@ internal class XueHuaMediaInfoAndroidPluginTest {
             *("fmt ".toByteArray()), *le32(fmt.size), *fmt,
             *("data".toByteArray()), *le32(dataSize), *ByteArray(dataSize),
         )
-        val meta = parseWaveAudio(wav)
+        val meta = WaveAudioParser.parse(wav)
         assertNotNull(meta)
         assertEquals(MediaKindMessage.AUDIO, meta.kind)
         val audio = meta.audio
@@ -123,4 +128,30 @@ internal class XueHuaMediaInfoAndroidPluginTest {
         assertEquals(1L, audio.channelCount)
     }
 
+    @Test
+    fun parseWaveAudio_malformedHugeChunkSizeDoesNotHang() {
+        // Malformed chunk with size = 0xFFFFFFF7 (previously triggered infinite loop via Int overflow).
+        val wav = byteArrayOf(
+            *("RIFF".toByteArray(Charsets.US_ASCII)),
+            0x24, 0x00, 0x00, 0x00,
+            *("WAVE".toByteArray(Charsets.US_ASCII)),
+            *("JUNK".toByteArray(Charsets.US_ASCII)),
+            0xF7.toByte(), 0xFF.toByte(), 0xFF.toByte(), 0xFF.toByte(),
+            0x00, 0x00, 0x00, 0x00,
+        )
+        assertNull(WaveAudioParser.parse(wav))
+    }
+
+    @Test
+    fun byteArrayMediaDataSource_guardsNegativePositionAndNonPositiveSize() {
+        val ds = ByteArrayMediaDataSource(byteArrayOf(1, 2, 3, 4))
+        val buf = ByteArray(4)
+        assertEquals(0, ds.readAt(0, buf, 0, 0))
+        assertEquals(0, ds.readAt(0, buf, 0, -5))
+        assertEquals(-1, ds.readAt(-1, buf, 0, 2))
+        assertEquals(-1, ds.readAt(4, buf, 0, 2))
+        assertEquals(2, ds.readAt(2, buf, 0, 4))
+        assertEquals(3, buf[0])
+        assertEquals(4, buf[1])
+    }
 }
