@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:xue_hua_media_info/xue_hua_media_info.dart';
@@ -365,34 +365,40 @@ void main() {
   });
 
   group('example UI', () {
-    testWidgets('preview page loads sample metadata without error codes', (
+    testWidgets('workbench loads sample metadata without error codes', (
       tester,
     ) async {
       await tester.pumpWidget(const ExampleApp());
       expect(find.textContaining('xue_hua_media_info'), findsOneWidget);
-      String output = '';
-      // Async load of multi-MB samples; poll instead of pumpAndSettle.
+      // Async load of default EXIF JPEG sample; poll instead of pumpAndSettle.
       for (var i = 0; i < 120; i++) {
         await tester.pump(const Duration(milliseconds: 250));
-        final text = find.byType(SelectableText);
-        if (text.evaluate().isEmpty) {
-          continue;
-        }
-        output = tester.widget<SelectableText>(text).data ?? '';
-        if (output.isNotEmpty && !output.contains('Loading sample metadata')) {
+        if (find
+            .byKey(const ValueKey<String>('inspector-metadata-card'))
+            .evaluate()
+            .isNotEmpty) {
           break;
         }
       }
-      expect(output, isNot(contains('Loading sample metadata')));
-      expect(output.toLowerCase(), isNot(contains('exception')));
-      expect(output, contains('JPEG'));
-      expect(output, contains('PNG'));
-      expect(output, contains('MOV'));
-      expect(output.startsWith('io:'), isFalse);
-      expect(output.startsWith('notFound:'), isFalse);
-      expect(output.startsWith('unsupportedFormat:'), isFalse);
-      // Real PNG sample should surface tEXt Author.
-      expect(output, contains('Author'));
+      expect(
+        find.byKey(const ValueKey<String>('inspector-metadata-card')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey<String>('inspector-error')),
+        findsNothing,
+      );
+      // Switch to PNG sample and verify tEXt Author surfaces.
+      await tester.tap(
+        find.byKey(const ValueKey<String>('sample-sample_text_png')),
+      );
+      for (var i = 0; i < 60; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+        if (find.textContaining('Author=XueHua').evaluate().isNotEmpty) {
+          break;
+        }
+      }
+      expect(find.textContaining('Author=XueHua'), findsOneWidget);
     });
   });
 }
