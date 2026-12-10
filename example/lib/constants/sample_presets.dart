@@ -1,28 +1,15 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:xue_hua_media_info/xue_hua_media_info.dart';
 
-/// How a bundled sample is fed into [MediaInfo].
-enum SourceDeliveryMode {
-  asset('Asset', 'MediaSource.asset'),
-  bytes('Bytes', 'MediaSource.bytes'),
-  tempFile('Temp File', 'MediaSource.file');
-
-  const SourceDeliveryMode(this.label, this.apiName);
-
-  final String label;
-  final String apiName;
-}
-
-/// Bundled sample media entry used by the interactive workbench.
-final class SampleMediaPreset {
-  const SampleMediaPreset({
+/// A bundled sample media item shipped with the example app.
+final class SampleMediaItem {
+  const SampleMediaItem({
     required this.id,
     required this.title,
     required this.subtitle,
     required this.assetPath,
     required this.expectedKind,
-    required this.badge,
-    this.isMotionPhoto = false,
+    required this.tag,
   });
 
   final String id;
@@ -30,101 +17,93 @@ final class SampleMediaPreset {
   final String subtitle;
   final String assetPath;
   final MediaKind expectedKind;
-  final String badge;
-  final bool isMotionPhoto;
+  final String tag;
 
   IconData get icon => switch (expectedKind) {
     MediaKind.image =>
-      isMotionPhoto ? Icons.motion_photos_on_outlined : Icons.image_outlined,
+      id == 'motion_photo'
+          ? Icons.motion_photos_on_outlined
+          : Icons.image_outlined,
     MediaKind.video => Icons.movie_outlined,
     MediaKind.audio => Icons.audiotrack_outlined,
   };
 }
 
-/// All 7 bundled test media files shipped in `example/assets/testdata/`.
-const List<SampleMediaPreset> kSampleMediaPresets = <SampleMediaPreset>[
-  SampleMediaPreset(
+/// Concise, representative bundled media samples.
+const List<SampleMediaItem> kSampleMediaItems = <SampleMediaItem>[
+  SampleMediaItem(
     id: 'exif_jpg',
-    title: 'EXIF JPEG Photo',
-    subtitle: 'Full camera EXIF, GPS coordinates, orientation & timestamps',
+    title: 'EXIF 照片',
+    subtitle: '含相机型号、拍摄时间、方向与 GPS 信息 (exif.jpg)',
     assetPath: 'assets/testdata/exif.jpg',
     expectedKind: MediaKind.image,
-    badge: 'JPEG',
+    tag: 'JPEG',
   ),
-  SampleMediaPreset(
+  SampleMediaItem(
     id: 'sample_text_png',
-    title: 'PNG with tEXt Chunks',
-    subtitle: '8×8 PNG carrying Author=XueHua tEXt metadata chunk',
+    title: 'PNG 文本元数据',
+    subtitle: '含 tEXt 块 Author=XueHua (sample_text.png)',
     assetPath: 'assets/testdata/sample_text.png',
     expectedKind: MediaKind.image,
-    badge: 'PNG',
+    tag: 'PNG',
   ),
-  SampleMediaPreset(
-    id: 'mislabeled_png',
-    title: 'Mislabeled JPEG (.png)',
-    subtitle: 'JPEG payload with .png extension — verifies magic-byte sniffing',
-    assetPath: 'assets/testdata/exif.png',
-    expectedKind: MediaKind.image,
-    badge: 'MAGIC',
-  ),
-  SampleMediaPreset(
+  SampleMediaItem(
     id: 'motion_photo',
-    title: 'Pixel Motion Photo',
-    subtitle: 'Synthetic JPEG + embedded MP4 trailer (GCamera:MotionPhotoOffset)',
+    title: '动态照片 (Motion Photo)',
+    subtitle: '含内嵌 MP4 视频轨道的 Pixel 动态照片',
     assetPath: 'assets/testdata/motion_photo_pixel_synth.jpg',
     expectedKind: MediaKind.image,
-    badge: 'MOTION',
-    isMotionPhoto: true,
+    tag: 'MOTION',
   ),
-  SampleMediaPreset(
+  SampleMediaItem(
     id: 'meta_mov',
-    title: 'QuickTime MOV Video',
-    subtitle: 'MOV container with duration, resolution, rotation & device tags',
+    title: 'QuickTime 视频',
+    subtitle: '含时长、分辨率、旋转角度与设备信息 (meta.mov)',
     assetPath: 'assets/testdata/meta.mov',
     expectedKind: MediaKind.video,
-    badge: 'MOV',
+    tag: 'MOV',
   ),
-  SampleMediaPreset(
-    id: 'clip_mp4',
-    title: 'H.264 MP4 Clip',
-    subtitle: '320×240 MP4 clip for cross-platform video container parsing',
-    assetPath: 'assets/testdata/clip.mp4',
-    expectedKind: MediaKind.video,
-    badge: 'MP4',
-  ),
-  SampleMediaPreset(
+  SampleMediaItem(
     id: 'tone_wav',
-    title: 'PCM WAVE Audio',
-    subtitle: 'RIFF/WAVE audio verifying duration, sample rate & channel count',
+    title: 'WAVE 音频',
+    subtitle: '含时长、采样率与声道数 (tone.wav)',
     assetPath: 'assets/testdata/tone.wav',
     expectedKind: MediaKind.audio,
-    badge: 'WAV',
+    tag: 'WAV',
   ),
 ];
 
-/// Formats a byte count into a compact human-readable string.
+/// Looks up a bundled sample by [id].
+SampleMediaItem? findSampleById(String? id) {
+  if (id == null) return null;
+  for (final SampleMediaItem item in kSampleMediaItems) {
+    if (item.id == id) return item;
+  }
+  return null;
+}
+
+/// Formats a byte count into a human-readable string.
 String formatByteSize(int bytes) {
   if (bytes <= 0) return '0 B';
   if (bytes < 1024) return '$bytes B';
   final double kb = bytes / 1024.0;
   if (kb < 1024.0) return '${kb.toStringAsFixed(1)} KB';
-  final double mb = kb / 1024.0;
-  return '${mb.toStringAsFixed(2)} MB';
+  return '${(kb / 1024.0).toStringAsFixed(2)} MB';
 }
 
-/// Formats a [Duration] into a readable string (e.g. `1.25 s` or `02:14.5`).
+/// Formats a [Duration] into seconds or mm:ss.
 String formatDuration(Duration? duration) {
   if (duration == null) return '-';
   final int ms = duration.inMilliseconds;
   if (ms < 1000) return '$ms ms';
-  if (ms < 60000) return '${(ms / 1000.0).toStringAsFixed(2)} s ($ms ms)';
+  if (ms < 60000) return '${(ms / 1000.0).toStringAsFixed(2)} s';
   final int minutes = duration.inMinutes;
   final double seconds = (ms - minutes * 60000) / 1000.0;
   return '${minutes.toString().padLeft(2, '0')}:'
-      '${seconds.toStringAsFixed(1).padLeft(4, '0')} ($ms ms)';
+      '${seconds.toStringAsFixed(1).padLeft(4, '0')}';
 }
 
-/// Formats a bitrate in bits per second into `kbps` / `Mbps`.
+/// Formats bitrate in bits per second into kbps / Mbps.
 String formatBitrate(int? bps) {
   if (bps == null || bps <= 0) return '-';
   if (bps < 1000) return '$bps bps';

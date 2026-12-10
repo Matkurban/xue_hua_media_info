@@ -365,30 +365,41 @@ void main() {
   });
 
   group('example UI', () {
-    testWidgets('workbench loads sample metadata without error codes', (
+    testWidgets('samples branch loads metadata without error codes', (
       tester,
     ) async {
       await tester.pumpWidget(const ExampleApp());
-      expect(find.textContaining('xue_hua_media_info'), findsOneWidget);
-      // Async load of default EXIF JPEG sample; poll instead of pumpAndSettle.
+      await tester.pumpAndSettle();
+
+      // Switch to bundled samples branch and tap EXIF JPEG sample.
+      await tester.tap(find.text('内置示例'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey<String>('sample-exif_jpg')));
+
+      // Async load of EXIF JPEG sample; poll instead of pumpAndSettle.
       for (var i = 0; i < 120; i++) {
         await tester.pump(const Duration(milliseconds: 250));
         if (find
-            .byKey(const ValueKey<String>('inspector-metadata-card'))
+            .byKey(const ValueKey<String>('detail-metadata-card'))
             .evaluate()
             .isNotEmpty) {
           break;
         }
       }
       expect(
-        find.byKey(const ValueKey<String>('inspector-metadata-card')),
+        find.byKey(const ValueKey<String>('detail-metadata-card')),
         findsOneWidget,
       );
-      expect(
-        find.byKey(const ValueKey<String>('inspector-error')),
-        findsNothing,
-      );
-      // Switch to PNG sample and verify tEXt Author surfaces.
+      expect(find.byKey(const ValueKey<String>('detail-error')), findsNothing);
+
+      // Navigate back if compact, or tap PNG sample directly on wide screen.
+      if (find
+          .byKey(const ValueKey<String>('sample-sample_text_png'))
+          .evaluate()
+          .isEmpty) {
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
       await tester.tap(
         find.byKey(const ValueKey<String>('sample-sample_text_png')),
       );

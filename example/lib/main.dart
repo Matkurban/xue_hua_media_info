@@ -1,26 +1,39 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:xue_hua_media_info_example/app_theme.dart';
-import 'package:xue_hua_media_info_example/pages/media_info_workbench_page.dart';
+import 'package:xue_hua_adaptive_sliding_layout/xue_hua_adaptive_sliding_layout.dart';
 
-export 'package:xue_hua_media_info_example/pages/media_info_workbench_page.dart';
+import 'app_theme.dart';
+import 'router/app_router.dart';
 
 void main() {
   runApp(const ExampleApp());
 }
 
-/// Comprehensive full-feature example application for `xue_hua_media_info` 2.3.0.
-class ExampleApp extends StatelessWidget {
+/// Root widget for the `xue_hua_media_info` example app.
+class ExampleApp extends StatefulWidget {
   const ExampleApp({super.key});
 
   @override
+  State<ExampleApp> createState() => _ExampleAppState();
+}
+
+class _ExampleAppState extends State<ExampleApp> {
+  late final AdaptiveRouter _router = createAppRouter();
+
+  @override
+  void dispose() {
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'xue_hua_media_info Workbench',
+    return MaterialApp.router(
+      title: 'xue_hua_media_info',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.system,
-      home: const MediaInfoWorkbenchPage(),
+      routerConfig: _router,
     );
   }
 }

@@ -3,16 +3,32 @@ import 'package:material_ui/material_ui.dart';
 import 'package:xue_hua_media_info_example/main.dart';
 
 void main() {
-  testWidgets('renders the media info workbench and sample presets', (
+  testWidgets('renders pick file page and switches to bundled samples', (
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(const ExampleApp());
-    expect(find.text('xue_hua_media_info Workbench'), findsOneWidget);
-    expect(find.text('Samples & Inspector'), findsOneWidget);
-    expect(find.text('Motion Photo Lab'), findsOneWidget);
-    expect(find.text('Custom & Errors'), findsOneWidget);
-    expect(find.text('Batch Matrix & Logs'), findsOneWidget);
-    expect(find.byKey(const ValueKey<String>('sample-exif_jpg')), findsOneWidget);
-    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey<String>('btn-pick-image')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('btn-pick-video')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey<String>('btn-pick-any')), findsOneWidget);
+
+    await tester.tap(find.text('内置示例'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.byKey(const ValueKey<String>('sample-exif_jpg')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('sample-sample_text_png')),
+      findsOneWidget,
+    );
   });
 }

@@ -6,9 +6,12 @@
 
 #include "generated_plugin_registrant.h"
 
+#include <xue_hua_file_operations/xue_hua_file_operations_plugin_c_api.h>
 #include <xue_hua_media_info/xue_hua_media_info_windows_plugin_c_api.h>
 
 void RegisterPlugins(flutter::PluginRegistry* registry) {
+  XueHuaFileOperationsPluginCApiRegisterWithRegistrar(
+      registry->GetRegistrarForPlugin("XueHuaFileOperationsPluginCApi"));
   XueHuaMediaInfoWindowsPluginCApiRegisterWithRegistrar(
       registry->GetRegistrarForPlugin("XueHuaMediaInfoWindowsPluginCApi"));
 }
